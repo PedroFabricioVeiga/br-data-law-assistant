@@ -22,3 +22,9 @@ class Article:
     def ref(self) -> str:
         """Stable identifier used in citations and evals, e.g. 'lgpd:art-7'."""
         return f"{self.law_id}:art-{self.number}"
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    article: Article
+    score: float

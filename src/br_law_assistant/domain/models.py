@@ -28,3 +28,10 @@ class Article:
 class SearchHit:
     article: Article
     score: float
+
+
+@dataclass(frozen=True)
+class Answer:
+    text: str
+    citations: tuple[Article, ...]
+    refused: bool

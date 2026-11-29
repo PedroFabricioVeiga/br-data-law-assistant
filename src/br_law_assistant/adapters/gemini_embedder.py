@@ -5,10 +5,10 @@ from collections.abc import Callable, Sequence
 
 from google.genai import types
 
+from br_law_assistant.adapters.retry import RETRY_WAITS_SECONDS, with_rate_limit_retry
+
 DEFAULT_MODEL = "gemini-embedding-001"
 DEFAULT_DIMENSIONS = 768
-# Free tier allows 100 embed requests per minute; waits grow until the window resets.
-RETRY_WAITS_SECONDS = (15, 30, 60, 60, 60)
 
 
 class GeminiEmbedder:
@@ -29,22 +29,15 @@ class GeminiEmbedder:
         self._max_retries = max_retries
 
     def _embed(self, texts: Sequence[str], task_type: str) -> list[list[float]]:
-        for attempt in range(self._max_retries + 1):
-            try:
-                return self._call(texts, task_type)
-            except Exception as exc:
-                if getattr(exc, "code", None) != 429 or attempt == self._max_retries:
-                    raise
-                self._sleep(RETRY_WAITS_SECONDS[min(attempt, len(RETRY_WAITS_SECONDS) - 1)])
-        raise AssertionError("unreachable")
+        def call() -> list[list[float]]:
+            response = self._client.models.embed_content(
+                model=self._model,
+                contents=list(texts),
+                config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=self._dimensions),
+            )
+            return [list(e.values) for e in response.embeddings]
 
-    def _call(self, texts: Sequence[str], task_type: str) -> list[list[float]]:
-        response = self._client.models.embed_content(
-            model=self._model,
-            contents=list(texts),
-            config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=self._dimensions),
-        )
-        return [list(e.values) for e in response.embeddings]
+        return with_rate_limit_retry(call, self._sleep, self._max_retries)
 
     def embed_documents(self, texts: Sequence[str]) -> list[list[float]]:
         vectors: list[list[float]] = []

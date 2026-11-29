@@ -2,3 +2,6 @@
 
 pub mod assistant;
 pub mod domain;
+pub mod gemini;
+pub mod pg;
+pub mod server;

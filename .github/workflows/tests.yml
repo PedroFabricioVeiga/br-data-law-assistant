@@ -27,3 +27,27 @@ jobs:
           python-version: "3.12"
       - run: pip install -e '.[dev]'
       - run: pytest -v
+
+  rust:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: lawbot
+          POSTGRES_PASSWORD: lawbot
+          POSTGRES_DB: lawbot
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U lawbot"
+          --health-interval 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked

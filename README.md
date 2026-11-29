@@ -48,7 +48,7 @@ flowchart LR
 
 1. **Limiar de similaridade.** Perguntas fora do escopo ficam em torno de 0,55; perguntas reais, acima de 0,70. Abaixo de 0,62 o assistente recusa **sem chamar o modelo**.
 2. **Instruções ao modelo.** Usar só os artigos do contexto, citar cada afirmação como `[lei:art-N]` ou responder `NAO_SEI`. Temperatura 0.
-3. **Validação da resposta (fail closed).** Se a resposta cita um artigo que não foi recuperado, ou não cita nada, ela é descartada e vira recusa.
+3. **Validação da resposta (fail closed).** Toda referência dentro de colchetes conta, inclusive `[lei:art-N, § 1º]`. Se a resposta cita um artigo que não foi recuperado, ou não cita nada, ela é descartada e vira recusa.
 
 ## Decisões técnicas
 
@@ -56,6 +56,26 @@ flowchart LR
 - **Texto vigente, não o histórico.** As páginas do Planalto mantêm o texto revogado riscado (`<strike>` **e** CSS `line-through`), notas como "(Redação dada pela Lei nº ...)", artigos vetados e até erros como "Art. 5 7." no lugar de "Art. 57". O parser trata cada caso, e cada um tem teste.
 - **Limites da API.** O plano gratuito do Gemini permite 100 embeddings por minuto. Um helper compartilhado repete as chamadas que recebem HTTP 429 com esperas crescentes (15 s, 30 s, 60 s).
 - **Um contrato, dois adaptadores.** API e MCP usam os mesmos `TypedDict`; no MCP eles viram o schema de saída que os agentes enxergam.
+
+## Servidor MCP em Rust
+
+O mesmo servidor MCP também existe em **Rust** (`rust/`, com o SDK oficial [`rmcp`](https://crates.io/crates/rmcp)): mesmas ferramentas, mesmo contrato JSON, mesmos guardrails e o mesmo banco pgvector. O prompt do sistema é um único arquivo (`src/br_law_assistant/prompts/`), que o Python lê como dado do pacote e o Rust compila com `include_str!`, para que as duas versões nunca divirjam.
+
+A paridade é medida, não suposta: `python -m br_law_assistant.evals.mcp_run` envia as mesmas 25 perguntas, **pelo protocolo MCP**, aos dois servidores ([`evals/PARITY.md`](evals/PARITY.md)).
+
+| Métrica | Python | Rust |
+|---|---|---|
+| Resposta correta citando o artigo esperado | 100% | 100% |
+| Recusas indevidas | 0% | 0% |
+| Perguntas fora do escopo recusadas | 100% | 100% |
+| Mesmo resultado e mesmas citações | 25/25 | 25/25 |
+
+**O que essa comparação encontrou:** na primeira rodada o Python recusou uma pergunta válida. A causa: às vezes o modelo cita com o parágrafo (`[lai:art-16, § 1º]`) ou agrupa artigos num mesmo colchete, e o padrão antigo ignorava essas citações. Pior, uma citação **inventada** escrita assim também passava despercebida. A correção (todo artigo dentro de um colchete conta) foi feita nas duas linguagens, com testes. Observação honesta: mesmo com temperatura 0 o Gemini não é 100% determinístico, então outra rodada pode variar levemente.
+
+```bash
+cd rust && cargo test && cargo build --release
+claude mcp add br-data-law-rs -- /caminho/para/rust/target/release/br-law-mcp
+```
 
 ## Como rodar
 
@@ -86,7 +106,7 @@ Ferramentas: `search_law(question)` e `ask_law(question)`.
 
 ## Stack
 
-Python · FastAPI · PostgreSQL + pgvector · Gemini (`gemini-embedding-001`, `gemini-3.5-flash-lite`) · MCP Python SDK v2 · pytest · Docker Compose · GitHub Actions
+Python · Rust (rmcp, tokio, reqwest) · FastAPI · PostgreSQL + pgvector · Gemini (`gemini-embedding-001`, `gemini-3.5-flash-lite`) · MCP Python SDK v2 · pytest · cargo test · Docker Compose · GitHub Actions
 
 Desenvolvido com apoio do Claude Code, com desenvolvimento orientado a testes: cada regra foi escrita primeiro como teste falhando.
 

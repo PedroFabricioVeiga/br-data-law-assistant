@@ -24,13 +24,26 @@ Question-answering assistant over Brazil's **LGPD** (data protection law, Lei 13
 3. **Answering, with guardrails:**
    - Similarity threshold (0.62, calibrated: off-topic ≈ 0.55, real questions > 0.70). Below it, refuse **without calling the model**.
    - The model (`gemini-3.5-flash-lite`, temperature 0) may only use the retrieved articles and must cite each claim as `[law:art-N]` or reply `NAO_SEI`.
-   - Fail closed: an answer citing an article that was not retrieved, or citing nothing, is replaced by a refusal.
+   - Fail closed: every reference inside brackets counts (including `[law:art-N, § 1]`); an answer citing an article that was not retrieved, or citing nothing, is replaced by a refusal.
 
 ## Engineering decisions
 
 - **Hexagonal architecture.** The domain defines ports (`Embedder`, `ArticleStore`, `Generator`); Gemini and pgvector are adapters. Core tests run with no network, database or API key.
 - **Rate limits.** The Gemini free tier allows 100 embedding requests per minute; a shared helper retries HTTP 429 with growing waits (15 s, 30 s, 60 s).
 - **One contract, two adapters.** API and MCP share `TypedDict` results; on MCP they become the output schema agents see.
+
+## Rust MCP server
+
+The same MCP server also exists in **Rust** (`rust/`, built on the official [`rmcp`](https://crates.io/crates/rmcp) SDK): same tools, same JSON contract, same guardrails and the same pgvector database. The system prompt is a single file (`src/br_law_assistant/prompts/`) that Python reads as package data and Rust compiles with `include_str!`, so the two cannot drift apart.
+
+Parity is measured, not assumed: `python -m br_law_assistant.evals.mcp_run` sends the same 25 questions **through MCP** to both servers ([`evals/PARITY.md`](evals/PARITY.md)): both 100% accurate, 0% false refusals, all out-of-scope questions refused, same outcome and identical citations on 25/25.
+
+**What the comparison caught:** on the first run Python refused a valid question. The model sometimes cites with the paragraph (`[lai:art-16, § 1º]`) or groups articles in one bracket, and the old pattern ignored those citations; worse, a **made-up** citation written that way also slipped through. The fix (every article inside a bracket counts) landed in both languages, with tests. Honest note: Gemini is not fully deterministic even at temperature 0, so another run may vary slightly.
+
+```bash
+cd rust && cargo test && cargo build --release
+claude mcp add br-data-law-rs -- /path/to/rust/target/release/br-law-mcp
+```
 
 ## Run it
 
@@ -56,7 +69,7 @@ MCP tools: `search_law(question)` and `ask_law(question)`. Add to Claude Code wi
 
 ## Stack
 
-Python · FastAPI · PostgreSQL + pgvector · Gemini · MCP Python SDK v2 · pytest · Docker Compose · GitHub Actions
+Python · Rust (rmcp, tokio, reqwest) · FastAPI · PostgreSQL + pgvector · Gemini · MCP Python SDK v2 · pytest · cargo test · Docker Compose · GitHub Actions
 
 Built with Claude Code, test-first: every rule started as a failing test.
 

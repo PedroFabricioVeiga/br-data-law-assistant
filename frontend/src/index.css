@@ -1,6 +1,8 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource/instrument-serif";
+@import "@fontsource/instrument-serif/400-italic.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -241,4 +243,68 @@
   html {
     @apply font-sans font-mono;
     }
+}
+/* ---------------------------------------------------------------------------
+   Brand theme: black, lilac, pink and salmon. Overrides the coss dark tokens.
+   ------------------------------------------------------------------------- */
+@theme inline {
+  --color-lilac: var(--lilac);
+  --color-pink: var(--pink);
+  --color-salmon: var(--salmon);
+  --font-display: "Instrument Serif", ui-serif, Georgia, serif;
+  --animate-message-in: message-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-dot: dot 1.2s ease-in-out infinite;
+  --animate-glow: glow 8s ease-in-out infinite alternate;
+}
+
+.dark {
+  --lilac: oklch(0.79 0.11 302);
+  --pink: oklch(0.78 0.14 352);
+  --salmon: oklch(0.8 0.12 32);
+  --background: oklch(0.12 0.012 300);
+  --foreground: oklch(0.96 0.008 320);
+  --card: oklch(0.165 0.016 300);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.19 0.02 300);
+  --popover-foreground: var(--foreground);
+  --primary: var(--lilac);
+  --primary-foreground: oklch(0.17 0.03 300);
+  --secondary: oklch(0.21 0.02 300);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.2 0.016 300);
+  --muted-foreground: oklch(0.72 0.03 305);
+  --accent: oklch(0.24 0.03 320);
+  --accent-foreground: var(--foreground);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: var(--lilac);
+}
+
+@utility text-brand-gradient {
+  background-image: linear-gradient(100deg, var(--lilac), var(--pink) 55%, var(--salmon));
+  background-clip: text;
+  color: transparent;
+}
+
+@utility bg-brand-gradient {
+  background-image: linear-gradient(135deg, var(--lilac), var(--pink) 55%, var(--salmon));
+}
+
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+  40% { transform: translateY(-4px); opacity: 1; }
+}
+
+@keyframes glow {
+  from { transform: translate3d(-4%, -2%, 0) scale(1); }
+  to { transform: translate3d(4%, 3%, 0) scale(1.08); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

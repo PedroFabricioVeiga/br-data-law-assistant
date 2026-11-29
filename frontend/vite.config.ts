@@ -8,6 +8,6 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "./src") } },
   server: {
     // In development the API runs on :8000 (uvicorn); same-origin in production.
-    proxy: { "/api": { target: "http://127.0.0.1:8000", rewrite: (p) => p.replace(/^\/api/, "") } },
+    proxy: { "/api": { target: "http://127.0.0.1:8000" } },
   },
 });

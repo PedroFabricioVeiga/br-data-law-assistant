@@ -10,6 +10,7 @@ Guardrails, in order:
 """
 
 import re
+from collections.abc import Sequence
 from importlib.resources import files
 
 from br_law_assistant.domain.models import Answer, SearchHit
@@ -34,12 +35,12 @@ class LawAssistant:
         self._k = k
         self._min_score = min_score
 
-    def retrieve(self, question: str) -> list[SearchHit]:
-        hits = self._store.search(self._embedder.embed_query(question), self._k)
+    def retrieve(self, question: str, laws: Sequence[str] | None = None) -> list[SearchHit]:
+        hits = self._store.search(self._embedder.embed_query(question), self._k, law_ids=laws)
         return [h for h in hits if h.score >= self._min_score]
 
-    def ask(self, question: str) -> Answer:
-        hits = self.retrieve(question)
+    def ask(self, question: str, laws: Sequence[str] | None = None) -> Answer:
+        hits = self.retrieve(question, laws)
         if not hits:
             return Answer(REFUSAL, (), refused=True)
 

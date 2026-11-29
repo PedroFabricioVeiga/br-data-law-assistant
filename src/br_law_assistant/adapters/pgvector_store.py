@@ -41,13 +41,16 @@ class PgVectorStore:
                 ],
             )
 
-    def search(self, vector: Sequence[float], k: int) -> list[SearchHit]:
+    def search(self, vector: Sequence[float], k: int, law_ids: Sequence[str] | None = None) -> list[SearchHit]:
+        query = np.asarray(vector, dtype=np.float32)
+        where = sql.SQL("WHERE law_id = ANY(%s)") if law_ids else sql.SQL("")
+        params = (query, list(law_ids), query, k) if law_ids else (query, query, k)
         rows = self._conn.execute(
             sql.SQL(
                 "SELECT law_id, number, text, source_url, 1 - (embedding <=> %s) AS score"
-                " FROM {} ORDER BY embedding <=> %s LIMIT %s"
-            ).format(self._table),
-            (np.asarray(vector, dtype=np.float32), np.asarray(vector, dtype=np.float32), k),
+                " FROM {} {} ORDER BY embedding <=> %s LIMIT %s"
+            ).format(self._table, where),
+            params,
         ).fetchall()
         return [SearchHit(Article(law_id, number, text, url), float(score)) for law_id, number, text, url, score in rows]
 

@@ -14,9 +14,11 @@ class FakeEmbedder:
 class FakeStore:
     def __init__(self, hits):
         self.hits = hits
+        self.law_filters = []
 
-    def search(self, vector, k):
-        return self.hits[:k]
+    def search(self, vector, k, law_ids=None):
+        self.law_filters.append(law_ids)
+        return [h for h in self.hits if not law_ids or h.article.law_id in law_ids][:k]
 
 
 class FakeGenerator:
@@ -92,3 +94,12 @@ def test_citations_with_paragraph_or_several_refs_in_one_bracket_count():
 def test_paragraph_style_citation_of_an_unretrieved_article_is_still_rejected():
     bot, _ = assistant([SearchHit(A7, 0.80)], "Ver [lgpd:art-7] e [lgpd:art-99, § 2º].")
     assert bot.ask("pergunta").refused
+
+
+def test_laws_filter_reaches_the_store_and_limits_the_context():
+    store = FakeStore([SearchHit(A7, 0.80), SearchHit(LAI, 0.79)])
+    gen = FakeGenerator("Ver [lai:art-1].")
+    bot = LawAssistant(FakeEmbedder(), store, gen, k=5, min_score=0.62)
+    answer = bot.ask("pergunta", laws=["lai"])
+    assert store.law_filters == [["lai"]]
+    assert A7.text not in gen.prompts[0][1] and not answer.refused

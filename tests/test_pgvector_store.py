@@ -47,3 +47,9 @@ def test_upsert_replaces_existing_article(store):
 def test_count(store):
     store.upsert([(art("lgpd", "1"), [1, 0, 0]), (art("lgpd", "2"), [0, 1, 0])])
     assert store.count() == 2
+
+
+def test_search_can_be_limited_to_some_laws(store):
+    store.upsert([(art("lgpd", "1"), [1, 0, 0]), (art("lai", "1"), [0.9, 0.1, 0]), (art("marco-civil", "1"), [0.8, 0.2, 0])])
+    hits = store.search([1, 0, 0], k=5, law_ids=["lai", "marco-civil"])
+    assert [h.article.ref for h in hits] == ["lai:art-1", "marco-civil:art-1"]

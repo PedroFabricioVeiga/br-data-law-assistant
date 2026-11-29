@@ -20,7 +20,10 @@ _PROMPTS = files("br_law_assistant").joinpath("prompts")
 REFUSAL = _PROMPTS.joinpath("refusal.txt").read_text(encoding="utf-8")
 SYSTEM = _PROMPTS.joinpath("system.txt").read_text(encoding="utf-8")
 DONT_KNOW = "NAO_SEI"
-CITATION = re.compile(r"\[([a-z-]+:art-[0-9A-Z-]+)\]")
+# A citation is any [..] containing article refs; the model sometimes adds the
+# paragraph ("[lai:art-16, § 1º]") or groups refs ("[lai:art-14, lai:art-16]").
+BRACKET = re.compile(r"\[([^\[\]]+)\]")
+REF = re.compile(r"[a-z][a-z-]*:art-\d+(?:-[A-Z])?")
 
 
 class LawAssistant:
@@ -46,7 +49,7 @@ class LawAssistant:
             return Answer(REFUSAL, (), refused=True)
 
         by_ref = {h.article.ref: h.article for h in hits}
-        cited = list(dict.fromkeys(CITATION.findall(reply)))
+        cited = list(dict.fromkeys(ref for group in BRACKET.findall(reply) for ref in REF.findall(group)))
         if not cited or any(ref not in by_ref for ref in cited):
             return Answer(REFUSAL, (), refused=True)
         return Answer(reply, tuple(by_ref[ref] for ref in cited), refused=False)

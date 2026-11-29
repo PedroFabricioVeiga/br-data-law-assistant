@@ -9,7 +9,10 @@ use regex::Regex;
 
 use crate::domain::{Answer, ArticleStore, DONT_KNOW, Embedder, Generator, SYSTEM, SearchHit};
 
-static CITATION: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([a-z-]+:art-[0-9A-Z-]+)\]").unwrap());
+/// A citation is any [..] containing article refs; the model sometimes adds the
+/// paragraph ("[lai:art-16, § 1º]") or groups refs ("[lai:art-14, lai:art-16]").
+static BRACKET: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\[([^\[\]]+)\]").unwrap());
+static REF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[a-z][a-z-]*:art-\d+(?:-[A-Z])?").unwrap());
 
 pub struct LawAssistant<E, S, G> {
     pub embedder: E,
@@ -53,10 +56,12 @@ pub fn check_reply(reply: &str, hits: &[SearchHit]) -> Answer {
         return Answer::refusal();
     }
     let mut cited: Vec<String> = Vec::new();
-    for capture in CITATION.captures_iter(reply) {
-        let reference = capture[1].to_string();
-        if !cited.contains(&reference) {
-            cited.push(reference);
+    for group in BRACKET.captures_iter(reply) {
+        for reference in REF.find_iter(&group[1]) {
+            let reference = reference.as_str().to_string();
+            if !cited.contains(&reference) {
+                cited.push(reference);
+            }
         }
     }
     let mut citations = Vec::new();
@@ -157,6 +162,20 @@ mod tests {
     #[test]
     fn citing_an_unretrieved_article_is_rejected() {
         assert!(check_reply("[lgpd:art-7] e [lgpd:art-99]", &[hit("lgpd", "7", 0.8)]).refused);
+    }
+
+    #[test]
+    fn citations_with_paragraph_or_several_refs_in_one_bracket_count() {
+        let hits = [hit("lai", "14", 0.75), hit("lai", "16", 0.74)];
+        let answer = check_reply("Cabe recurso [lai:art-16, § 1º]. Também [lai:art-14, lai:art-16].", &hits);
+        assert!(!answer.refused);
+        let refs: Vec<String> = answer.citations.iter().map(|a| a.reference()).collect();
+        assert_eq!(refs, ["lai:art-16", "lai:art-14"]);
+    }
+
+    #[test]
+    fn paragraph_style_citation_of_an_unretrieved_article_is_still_rejected() {
+        assert!(check_reply("Ver [lgpd:art-7] e [lgpd:art-99, § 2º].", &[hit("lgpd", "7", 0.8)]).refused);
     }
 
     #[test]

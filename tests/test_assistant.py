@@ -75,3 +75,20 @@ def test_guardrail_rejects_citations_to_articles_not_retrieved():
 def test_guardrail_rejects_answers_without_citations():
     bot, _ = assistant([SearchHit(A7, 0.80)], "Sim, pode.")
     assert bot.ask("pergunta").refused
+
+
+def test_citations_with_paragraph_or_several_refs_in_one_bracket_count():
+    # Real model outputs seen in the parity eval: "[lai:art-16, § 1º]" and "[a, b]".
+    lai14, lai16 = Article("lai", "14", "Art. 14 ...", "v#art14"), Article("lai", "16", "Art. 16 ...", "v#art16")
+    bot, _ = assistant(
+        [SearchHit(lai14, 0.75), SearchHit(lai16, 0.74)],
+        "Cabe recurso [lai:art-16, § 1º]. Também [lai:art-14, lai:art-16].",
+    )
+    answer = bot.ask("pergunta")
+    assert not answer.refused
+    assert [a.ref for a in answer.citations] == ["lai:art-16", "lai:art-14"]
+
+
+def test_paragraph_style_citation_of_an_unretrieved_article_is_still_rejected():
+    bot, _ = assistant([SearchHit(A7, 0.80)], "Ver [lgpd:art-7] e [lgpd:art-99, § 2º].")
+    assert bot.ask("pergunta").refused

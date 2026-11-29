@@ -4,6 +4,24 @@
 
 Question-answering assistant over Brazil's **LGPD** (data protection law, Lei 13.709/2018), **Access to Information Law** (Lei 12.527/2011) and **Marco Civil da Internet** (Lei 12.965/2014). It answers **only from the articles currently in force**, cites every article it uses, and **refuses** when the laws do not cover the question. The same core is exposed as an **HTTP API** (FastAPI) and as an **MCP server** for AI agents.
 
+## Chat UI: Lexa
+
+![Lexa answering with citations](docs/chat.png)
+
+A **React + TypeScript** chat UI (Vite, Tailwind v4, [coss UI](https://coss.com/ui) components via shadcn, [ItsHover](https://www.itshover.com) animated icons):
+
+- **`@` picks the law** in the composer (LGPD, LAI or Marco Civil) and retrieval is scoped to it in PostgreSQL.
+- **Citations become clickable chips** that open the official Planalto article, with a tooltip naming the law.
+- **Refusals have their own look** ("Prefiro não inventar"), distinct from errors.
+- Micro-interactions: animated icons, thinking indicator, copy with toast, retry, about and clear-conversation dialogs, example questions.
+- Tests: Vitest + Testing Library (mention and citation logic, chat flow with a mocked API) and **Playwright** in Chromium with a mocked API, running in CI.
+
+```bash
+cd frontend && pnpm install && pnpm build   # builds frontend/dist
+uvicorn br_law_assistant.api:app            # API + UI at http://localhost:8000
+# development: pnpm dev (port 5173, proxies /api to port 8000)
+```
+
 ## Eval results
 
 25 questions: 20 in scope, each with an expected article checked against the official text, and 5 out of scope that must be refused (including a Penal Code question, which is outside the corpus). Details in [`evals/RESULTS.md`](evals/RESULTS.md).
@@ -69,7 +87,7 @@ MCP tools: `search_law(question)` and `ask_law(question)`. Add to Claude Code wi
 
 ## Stack
 
-Python · Rust (rmcp, tokio, reqwest) · FastAPI · PostgreSQL + pgvector · Gemini · MCP Python SDK v2 · pytest · cargo test · Docker Compose · GitHub Actions
+Python · Rust (rmcp, tokio, reqwest) · React + TypeScript (Vite, Tailwind, coss UI) · FastAPI · PostgreSQL + pgvector · Gemini · MCP Python SDK v2 · pytest · cargo test · Vitest · Playwright · Docker Compose · GitHub Actions
 
 Built with Claude Code, test-first: every rule started as a failing test.
 

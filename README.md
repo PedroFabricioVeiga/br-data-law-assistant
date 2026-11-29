@@ -14,6 +14,24 @@ $ curl -s localhost:8000/ask -H 'content-type: application/json' \
 }
 ```
 
+## Interface de chat: Lexa
+
+![Lexa respondendo com citações](docs/chat.png)
+
+Uma interface de chat em **React + TypeScript** (Vite, Tailwind v4, componentes [coss UI](https://coss.com/ui) via shadcn e ícones animados [ItsHover](https://www.itshover.com)):
+
+- **`@` escolhe a lei** no composer (LGPD, LAI ou Marco Civil) e a busca fica restrita a ela no PostgreSQL.
+- **Citações viram etiquetas clicáveis** que abrem o artigo oficial no Planalto, com tooltip da lei.
+- **Recusas têm visual próprio** ("Prefiro não inventar"), diferente de um erro.
+- Microinterações: ícones animados, indicador de "pensando", copiar com toast, perguntar de novo, diálogos de "Sobre" e de limpar a conversa, perguntas de exemplo.
+- Testes: Vitest + Testing Library (lógica de menções e citações, fluxo do chat com a API simulada) e **Playwright** em Chromium com a API simulada, rodando no CI.
+
+```bash
+cd frontend && pnpm install && pnpm build   # gera frontend/dist
+uvicorn br_law_assistant.api:app            # API + interface em http://localhost:8000
+# desenvolvimento: pnpm dev (porta 5173, com proxy /api para a porta 8000)
+```
+
 ## Resultados das avaliações
 
 25 perguntas: 20 dentro do escopo, com o artigo esperado verificado no texto oficial, e 5 fora do escopo que devem ser recusadas (incluindo uma pergunta jurídica sobre o Código Penal, que não faz parte do acervo). Detalhes em [`evals/RESULTS.md`](evals/RESULTS.md).
@@ -106,7 +124,7 @@ Ferramentas: `search_law(question)` e `ask_law(question)`.
 
 ## Stack
 
-Python · Rust (rmcp, tokio, reqwest) · FastAPI · PostgreSQL + pgvector · Gemini (`gemini-embedding-001`, `gemini-3.5-flash-lite`) · MCP Python SDK v2 · pytest · cargo test · Docker Compose · GitHub Actions
+Python · Rust (rmcp, tokio, reqwest) · React + TypeScript (Vite, Tailwind, coss UI) · FastAPI · PostgreSQL + pgvector · Gemini (`gemini-embedding-001`, `gemini-3.5-flash-lite`) · MCP Python SDK v2 · pytest · cargo test · Vitest · Playwright · Docker Compose · GitHub Actions
 
 Desenvolvido com apoio do Claude Code, com desenvolvimento orientado a testes: cada regra foi escrita primeiro como teste falhando.
 

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, StringConstraints
 
 from br_law_assistant.domain.assistant import LawAssistant
+from br_law_assistant.presenters import AnswerResult, SearchResult, present_answer, present_hits
 
 Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
@@ -27,30 +28,12 @@ def create_app(assistant_provider: Callable[[], LawAssistant]) -> FastAPI:
         return {"status": "ok"}
 
     @app.post("/search")
-    def search(body: QuestionIn) -> dict:
-        hits = assistant_provider().retrieve(body.question)
-        return {
-            "results": [
-                {
-                    "ref": h.article.ref,
-                    "law_id": h.article.law_id,
-                    "article": h.article.number,
-                    "score": round(h.score, 3),
-                    "text": h.article.text,
-                    "source_url": h.article.source_url,
-                }
-                for h in hits
-            ]
-        }
+    def search(body: QuestionIn) -> SearchResult:
+        return present_hits(assistant_provider().retrieve(body.question))
 
     @app.post("/ask")
-    def ask(body: QuestionIn) -> dict:
-        answer = assistant_provider().ask(body.question)
-        return {
-            "answer": answer.text,
-            "refused": answer.refused,
-            "citations": [{"ref": a.ref, "source_url": a.source_url} for a in answer.citations],
-        }
+    def ask(body: QuestionIn) -> AnswerResult:
+        return present_answer(assistant_provider().ask(body.question))
 
     return app
 

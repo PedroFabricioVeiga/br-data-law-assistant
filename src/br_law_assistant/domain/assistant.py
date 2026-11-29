@@ -10,23 +10,17 @@ Guardrails, in order:
 """
 
 import re
+from importlib.resources import files
 
 from br_law_assistant.domain.models import Answer, SearchHit
 from br_law_assistant.domain.ports import ArticleStore, Embedder, Generator
 
-REFUSAL = (
-    "Não encontrei base nas leis consultadas (LGPD, Lei de Acesso à Informação e "
-    "Marco Civil da Internet) para responder com segurança."
-)
+# Prompts live in package data so the Rust server compiles the very same text.
+_PROMPTS = files("br_law_assistant").joinpath("prompts")
+REFUSAL = _PROMPTS.joinpath("refusal.txt").read_text(encoding="utf-8")
+SYSTEM = _PROMPTS.joinpath("system.txt").read_text(encoding="utf-8")
 DONT_KNOW = "NAO_SEI"
 CITATION = re.compile(r"\[([a-z-]+:art-[0-9A-Z-]+)\]")
-
-SYSTEM = f"""Você é um assistente sobre a LGPD, a Lei de Acesso à Informação (LAI) e o Marco Civil da Internet.
-Regras:
-- Responda em português, usando SOMENTE os artigos fornecidos no contexto.
-- Cite cada afirmação com a referência do artigo entre colchetes, exatamente como aparece no contexto, por exemplo [lgpd:art-7].
-- Nunca cite artigos que não estejam no contexto e não invente conteúdo.
-- Se os artigos fornecidos não respondem à pergunta, responda exatamente: {DONT_KNOW}"""
 
 
 class LawAssistant:

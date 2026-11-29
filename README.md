@@ -1,3 +1,95 @@
 # br-data-law-assistant
 
-Work in progress.
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
+Assistente de perguntas e respostas sobre a **LGPD** (Lei 13.709/2018), a **Lei de Acesso à Informação** (Lei 12.527/2011) e o **Marco Civil da Internet** (Lei 12.965/2014). Ele responde **somente com base nos artigos vigentes**, cita cada artigo usado e **se recusa a responder** quando as leis não cobrem a pergunta. O mesmo núcleo é exposto como **API HTTP** (FastAPI) e como **servidor MCP**, para ser usado por agentes de IA.
+
+```text
+$ curl -s localhost:8000/ask -H 'content-type: application/json' \
+    -d '{"question": "Por quanto tempo o provedor de conexão deve guardar os registros?"}'
+{
+  "answer": "O administrador de sistema autônomo responsável pela provisão de conexão à internet deve manter os registros de conexão pelo prazo de 1 (um) ano [marco-civil:art-13].",
+  "refused": false,
+  "citations": [{"ref": "marco-civil:art-13", "source_url": "https://www.planalto.gov.br/.../l12965.htm#art13"}]
+}
+```
+
+## Resultados das avaliações
+
+25 perguntas: 20 dentro do escopo, com o artigo esperado verificado no texto oficial, e 5 fora do escopo que devem ser recusadas (incluindo uma pergunta jurídica sobre o Código Penal, que não faz parte do acervo). Detalhes em [`evals/RESULTS.md`](evals/RESULTS.md).
+
+| Métrica | Resultado |
+|---|---|
+| Artigo esperado recuperado na busca | 100% (20/20) |
+| Resposta correta citando o artigo esperado | 100% (20/20) |
+| Recusas indevidas | 0% |
+| Perguntas fora do escopo recusadas | 100% (5/5) |
+
+**Limitação:** é um conjunto pequeno. Ele mostra que o fluxo funciona nesses casos, não que o sistema seja infalível. O próximo passo é ampliar o conjunto com perguntas mais ambíguas e combinações entre leis.
+
+## Como funciona
+
+```mermaid
+flowchart LR
+    A[Planalto: texto oficial] --> B[Parser: artigos vigentes]
+    B --> C[Gemini embeddings]
+    C --> D[(PostgreSQL + pgvector)]
+    Q[Pergunta] --> E[Embedding da pergunta]
+    E --> D
+    D -->|artigos com score >= 0,62| F[Gemini: responde só com os artigos]
+    F --> G{Guardrails}
+    G -->|cita só artigos recuperados| H[Resposta com citações]
+    G -->|sem citação, citação inventada ou NAO_SEI| I[Recusa]
+    H --> API[FastAPI]
+    H --> MCP[Servidor MCP]
+```
+
+**Guardrails, em ordem:**
+
+1. **Limiar de similaridade.** Perguntas fora do escopo ficam em torno de 0,55; perguntas reais, acima de 0,70. Abaixo de 0,62 o assistente recusa **sem chamar o modelo**.
+2. **Instruções ao modelo.** Usar só os artigos do contexto, citar cada afirmação como `[lei:art-N]` ou responder `NAO_SEI`. Temperatura 0.
+3. **Validação da resposta (fail closed).** Se a resposta cita um artigo que não foi recuperado, ou não cita nada, ela é descartada e vira recusa.
+
+## Decisões técnicas
+
+- **Arquitetura hexagonal.** O domínio define portas (`Embedder`, `ArticleStore`, `Generator`); Gemini e pgvector são adaptadores. Os testes do núcleo rodam sem rede, banco ou chave de API, e trocar Gemini por outro provedor não toca no domínio.
+- **Texto vigente, não o histórico.** As páginas do Planalto mantêm o texto revogado riscado (`<strike>` **e** CSS `line-through`), notas como "(Redação dada pela Lei nº ...)", artigos vetados e até erros como "Art. 5 7." no lugar de "Art. 57". O parser trata cada caso, e cada um tem teste.
+- **Limites da API.** O plano gratuito do Gemini permite 100 embeddings por minuto. Um helper compartilhado repete as chamadas que recebem HTTP 429 com esperas crescentes (15 s, 30 s, 60 s).
+- **Um contrato, dois adaptadores.** API e MCP usam os mesmos `TypedDict`; no MCP eles viram o schema de saída que os agentes enxergam.
+
+## Como rodar
+
+Requisitos: Python 3.12+, Docker e uma chave gratuita do Gemini ([Google AI Studio](https://aistudio.google.com/apikey)).
+
+```bash
+cp .env.example .env            # preencha GEMINI_API_KEY
+docker compose up -d            # PostgreSQL + pgvector na porta 5433
+python -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+
+python -m br_law_assistant.ingestion.build_corpus   # baixa as leis e gera data/articles.jsonl (já versionado)
+python -m br_law_assistant.ingestion.index_corpus   # gera embeddings e carrega no pgvector
+
+uvicorn br_law_assistant.api:app                    # API em http://localhost:8000/docs
+python -m br_law_assistant.mcp_server               # servidor MCP (stdio)
+python -m br_law_assistant.evals.run                # roda as avaliações
+pytest                                              # testes (os de integração usam o banco do compose)
+```
+
+### Usar no Claude Code (ou em outro cliente MCP)
+
+```bash
+claude mcp add br-data-law -- /caminho/para/.venv/bin/python -m br_law_assistant.mcp_server
+```
+
+Ferramentas: `search_law(question)` e `ask_law(question)`.
+
+## Stack
+
+Python · FastAPI · PostgreSQL + pgvector · Gemini (`gemini-embedding-001`, `gemini-3.5-flash-lite`) · MCP Python SDK v2 · pytest · Docker Compose · GitHub Actions
+
+Desenvolvido com apoio do Claude Code, com desenvolvimento orientado a testes: cada regra foi escrita primeiro como teste falhando.
+
+## Licença
+
+Código sob licença MIT. O texto das leis é de domínio público (Lei 9.610/1998, art. 8º, IV).

@@ -1,0 +1,65 @@
+# br-data-law-assistant
+
+[🇧🇷 Português](README.md) · 🇺🇸 English
+
+Question-answering assistant over Brazil's **LGPD** (data protection law, Lei 13.709/2018), **Access to Information Law** (Lei 12.527/2011) and **Marco Civil da Internet** (Lei 12.965/2014). It answers **only from the articles currently in force**, cites every article it uses, and **refuses** when the laws do not cover the question. The same core is exposed as an **HTTP API** (FastAPI) and as an **MCP server** for AI agents.
+
+## Eval results
+
+25 questions: 20 in scope, each with an expected article checked against the official text, and 5 out of scope that must be refused (including a Penal Code question, which is outside the corpus). Details in [`evals/RESULTS.md`](evals/RESULTS.md).
+
+| Metric | Result |
+|---|---|
+| Expected article retrieved | 100% (20/20) |
+| Correct answer citing the expected article | 100% (20/20) |
+| False refusals | 0% |
+| Out-of-scope questions refused | 100% (5/5) |
+
+**Limitation:** the set is small. It shows the pipeline works on these cases, not that it is infallible. Next step: more ambiguous and cross-law questions.
+
+## How it works
+
+1. **Ingestion.** The official Planalto pages are parsed into current articles: revoked text (struck through by `<strike>` and by inline `line-through` CSS), amendment notes, vetoed articles and typos such as "Art. 5 7." for article 57 are all handled and tested.
+2. **Indexing.** Articles are embedded with `gemini-embedding-001` (768 dims) and stored in PostgreSQL + pgvector (cosine).
+3. **Answering, with guardrails:**
+   - Similarity threshold (0.62, calibrated: off-topic ≈ 0.55, real questions > 0.70). Below it, refuse **without calling the model**.
+   - The model (`gemini-3.5-flash-lite`, temperature 0) may only use the retrieved articles and must cite each claim as `[law:art-N]` or reply `NAO_SEI`.
+   - Fail closed: an answer citing an article that was not retrieved, or citing nothing, is replaced by a refusal.
+
+## Engineering decisions
+
+- **Hexagonal architecture.** The domain defines ports (`Embedder`, `ArticleStore`, `Generator`); Gemini and pgvector are adapters. Core tests run with no network, database or API key.
+- **Rate limits.** The Gemini free tier allows 100 embedding requests per minute; a shared helper retries HTTP 429 with growing waits (15 s, 30 s, 60 s).
+- **One contract, two adapters.** API and MCP share `TypedDict` results; on MCP they become the output schema agents see.
+
+## Run it
+
+Requirements: Python 3.12+, Docker and a free Gemini API key ([Google AI Studio](https://aistudio.google.com/apikey)).
+
+```bash
+cp .env.example .env            # fill in GEMINI_API_KEY
+docker compose up -d            # PostgreSQL + pgvector on port 5433
+python -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+
+python -m br_law_assistant.ingestion.build_corpus   # download laws -> data/articles.jsonl (already committed)
+python -m br_law_assistant.ingestion.index_corpus   # embed and load into pgvector
+
+uvicorn br_law_assistant.api:app                    # API at http://localhost:8000/docs
+python -m br_law_assistant.mcp_server               # MCP server (stdio)
+python -m br_law_assistant.evals.run                # run the evals
+pytest                                              # tests (integration ones use the compose database)
+```
+
+MCP tools: `search_law(question)` and `ask_law(question)`. Add to Claude Code with
+`claude mcp add br-data-law -- /path/to/.venv/bin/python -m br_law_assistant.mcp_server`.
+
+## Stack
+
+Python · FastAPI · PostgreSQL + pgvector · Gemini · MCP Python SDK v2 · pytest · Docker Compose · GitHub Actions
+
+Built with Claude Code, test-first: every rule started as a failing test.
+
+## License
+
+Code under the MIT license. The law texts are public domain in Brazil (Lei 9.610/1998, art. 8, IV).

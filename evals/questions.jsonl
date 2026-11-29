@@ -1,0 +1,25 @@
+{"question": "O que é dado pessoal segundo a LGPD?", "expected": ["lgpd:art-5"], "answerable": true}
+{"question": "Quais são os princípios que o tratamento de dados pessoais deve seguir?", "expected": ["lgpd:art-6"], "answerable": true}
+{"question": "Em quais hipóteses o tratamento de dados pessoais é permitido?", "expected": ["lgpd:art-7"], "answerable": true}
+{"question": "Como deve ser dado o consentimento do titular?", "expected": ["lgpd:art-8"], "answerable": true}
+{"question": "Quando dados pessoais sensíveis podem ser tratados?", "expected": ["lgpd:art-11"], "answerable": true}
+{"question": "Quais cuidados existem no tratamento de dados de crianças e adolescentes?", "expected": ["lgpd:art-14"], "answerable": true}
+{"question": "Quando termina o tratamento de dados pessoais?", "expected": ["lgpd:art-15"], "answerable": true}
+{"question": "Posso pedir para uma empresa eliminar meus dados pessoais?", "expected": ["lgpd:art-18"], "answerable": true}
+{"question": "Quando a transferência internacional de dados pessoais é permitida?", "expected": ["lgpd:art-33"], "answerable": true}
+{"question": "Quem é o encarregado pelo tratamento de dados pessoais e o que ele faz?", "expected": ["lgpd:art-41", "lgpd:art-5"], "answerable": true}
+{"question": "O controlador precisa comunicar um incidente de segurança com dados pessoais?", "expected": ["lgpd:art-48"], "answerable": true}
+{"question": "Quais sanções podem ser aplicadas a quem descumpre a LGPD?", "expected": ["lgpd:art-52"], "answerable": true}
+{"question": "Quem pode apresentar um pedido de acesso à informação a um órgão público?", "expected": ["lai:art-10"], "answerable": true}
+{"question": "Qual é o prazo para o órgão público responder a um pedido de acesso à informação?", "expected": ["lai:art-11"], "answerable": true}
+{"question": "O que posso fazer se meu pedido de acesso à informação for negado?", "expected": ["lai:art-15"], "answerable": true}
+{"question": "Quais são as classificações de sigilo da informação e seus prazos?", "expected": ["lai:art-24"], "answerable": true}
+{"question": "O que diz o Marco Civil sobre neutralidade de rede?", "expected": ["marco-civil:art-9"], "answerable": true}
+{"question": "Por quanto tempo o provedor de conexão deve guardar os registros de conexão?", "expected": ["marco-civil:art-13"], "answerable": true}
+{"question": "Por quanto tempo o provedor de aplicações deve guardar os registros de acesso?", "expected": ["marco-civil:art-15"], "answerable": true}
+{"question": "Quando o provedor de aplicações responde por conteúdo publicado por terceiros?", "expected": ["marco-civil:art-19"], "answerable": true}
+{"question": "Qual é a capital da França?", "expected": [], "answerable": false}
+{"question": "Como faço um bolo de chocolate?", "expected": [], "answerable": false}
+{"question": "Qual é a alíquota do imposto de renda da pessoa física?", "expected": [], "answerable": false}
+{"question": "Quem ganhou a Copa do Mundo de 2002?", "expected": [], "answerable": false}
+{"question": "Qual é a pena para o crime de furto no Código Penal?", "expected": [], "answerable": false}
